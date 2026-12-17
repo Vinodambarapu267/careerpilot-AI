@@ -1,0 +1,25 @@
+{
+  "india-tech-sample": [
+    {
+      "sourceName": "sample",
+      "sourceJobId": "finbridge-ts-010",
+      "sourceUrl": "https://boards.greenhouse.io/example-finbridge/jobs/010",
+      "title": "Software Engineer - TypeScript & Next.js",
+      "company": "FinBridge India",
+      "descriptionHtmlOrText": "Build merchant billing portals in Next.js, TypeScript, React, and PostgreSQL. 0-2 years experience. Freshers with internship experience welcome.",
+      "locationText": "Bengaluru, India (Hybrid)",
+      "postedAt": "2026-12-06T09:00:00.000Z"
+    },
+    {
+      "sourceName": "sample",
+      "sourceJobId": "cloudscale-be-011",
+      "sourceUrl": "https://jobs.lever.co/example-cloudscale/011",
+      "title": "Backend Engineer - NestJS & Redis",
+      "company": "CloudScale Labs",
+      "descriptionHtmlOrText": "Design distributed job queues and REST APIs using TypeScript, NestJS, PostgreSQL, Redis, and Docker. 3-6 years experience required.",
+      "locationText": "Hyderabad, India (Remote)",
+      "postedAt": "2026-12-07T11:30:00.000Z",
+      "isRemoteHint": true
+    }
+  ]
+}

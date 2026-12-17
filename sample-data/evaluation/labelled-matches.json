@@ -1,0 +1,26 @@
+[
+  {
+    "caseId": "eval-fresher-01",
+    "candidateType": "fresher",
+    "targetRole": "Junior Full Stack Engineer",
+    "expectedEligibility": "PASS",
+    "expectedScoreBand": "HIGH_75_PLUS",
+    "notes": "Fresher with TypeScript/React/PostgreSQL internship matching 0-2 yr Bengaluru hybrid role."
+  },
+  {
+    "caseId": "eval-fresher-02",
+    "candidateType": "fresher",
+    "targetRole": "Senior Backend Engineer (4+ yrs)",
+    "expectedEligibility": "FAIL_EXPERIENCE",
+    "expectedScoreBand": "LOW_TO_MED",
+    "notes": "Hard minimum experience constraint must appear separately in hardConstraints.failed."
+  },
+  {
+    "caseId": "eval-country-03",
+    "candidateType": "india_resident",
+    "targetRole": "Full Stack Product Engineer (Remote EU/UK Only)",
+    "expectedEligibility": "FAIL_COUNTRY",
+    "expectedScoreBand": "MED",
+    "notes": "Remote job restricted to DE/GB/NL must trigger hard country eligibility failure for IN-only authorization."
+  }
+]

@@ -1,0 +1,26 @@
+{
+  "name": "@repo/database",
+  "version": "0.1.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "db:validate": "prisma validate",
+    "db:generate": "prisma generate",
+    "db:migrate": "node -e \"try{process.loadEnvFile('../../.env')}catch{}; require('child_process').execSync('prisma migrate dev',{stdio:'inherit'})\"",
+    "db:push": "node -e \"try{process.loadEnvFile('../../.env')}catch{}; require('child_process').execSync('prisma db push',{stdio:'inherit'})\"",
+    "db:seed": "node -e \"try{process.loadEnvFile('../../.env')}catch{}; require('child_process').execSync('tsx prisma/seed.ts',{stdio:'inherit'})\""
+  },
+  "dependencies": {
+    "@prisma/client": "^6.1.0",
+    "@repo/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "prisma": "^6.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

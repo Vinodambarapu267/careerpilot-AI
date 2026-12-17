@@ -1,0 +1,9 @@
+# Removed Features Inventory
+
+| Feature Area | Removed Files / Symbols | Retained Backend / Core Functionality |
+|---|---|---|
+| **Organizations** | `apps/web/src/app/organizations/*`, `apps/api/src/organizations/*`, `Organization`, `OrganizationMember`, `OrganizationInvite`, `ResumeShare` Prisma models, `Organizations` nav item | Individual `User` registration/login, personal `CandidateProfile`, private `ResumeDocument` & `ResumeVersion` storage, company job entities |
+| **Payments & Billing** | `apps/web/src/app/billing/*`, `apps/api/src/billing/*`, `SubscriptionPlan`, `UserSubscription` Prisma models, `seed.ts` `FREE`/`PREMIUM` plan upserts, `apps/api/src/__tests__/saas-org-entitlements.test.ts`, `Plans & Quotas` nav item | Core individual-user features without subscription paywalls; existing AI provider router and security rate limits preserved |
+| **Rigid 4-Skill Threshold & Explore Split** | `DEFAULT_MINIMUM_VERIFIED_SKILLS = 4`, `minimumSkillThreshold`, `EXPLORE` from `EligibilityDecisionEnum`, `feedType` from `JobSearchFilterSchema`, `GET /api/jobs/explore`, `JobsService.getExploreJobs()`, `Recommended (4+) / Explore (1–3)` UI buttons | Shared `evaluateJobMatch` (`v2.2.0`) with role, seniority, experience, location, skill evidence, and `matchTier` (`STRONG_MATCH`, `GOOD_MATCH`, `POTENTIAL_MATCH`, `NOT_ELIGIBLE`) |
+| **Hide Source / Source Health UI & Filter** | `source` filter from `JobSearchFilterSchema`, `sourceFilter` state and `Source:` dropdown in `apps/web/src/app/jobs/page.tsx`, `Source Health` panel and `Discover` form in `/jobs` | Internal `JobSource` provenance, deduplication, freshness tracking, and `/api/sources/health` backend endpoints |
+| **User-Facing Sync India Jobs Button** | `Sync India Jobs` button and `handleSyncBoards` from `apps/web/src/app/jobs/page.tsx` | Automated 6-hour BullMQ worker sync (`Asia/Kolkata`) and admin-gated backend sync routes |

@@ -1,0 +1,644 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING_VERIFICATION
+  DELETION_REQUESTED
+  SUSPENDED
+}
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
+  FLEXIBLE
+  UNKNOWN
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  INTERNSHIP
+  CONTRACT
+  FREELANCE
+}
+
+enum Provenance {
+  USER_ENTERED
+  RESUME_EXTRACTED
+  SUPPORTING_DOCUMENT
+  SYSTEM_NORMALIZED
+}
+
+enum DocumentStatus {
+  UPLOADED
+  QUARANTINED
+  SCANNED_CLEAN
+  EXTRACTING
+  EXTRACTED
+  FAILED
+  DELETED
+}
+
+enum ApplicationStatus {
+  DISCOVERED
+  SAVED
+  REVIEWING
+  RESUME_DRAFT_CREATED
+  AWAITING_APPROVAL
+  APPROVED
+  SUBMITTED
+  SUBMISSION_FAILED
+  ASSESSMENT
+  INTERVIEW
+  REJECTED
+  OFFER
+  WITHDRAWN
+  CLOSED_EXPIRED
+}
+
+model User {
+  id                     String        @id @default(uuid())
+  email                  String        @unique
+  passwordHash           String?
+  fullName               String
+  emailVerifiedAt        DateTime?
+  emailVerifyToken       String?
+  resetPasswordToken     String?
+  resetPasswordExpiresAt DateTime?
+  status                 UserStatus    @default(PENDING_VERIFICATION)
+  aiConsentGrantedAt     DateTime?
+  aiConsentVersion       String?
+  notifyEmailEnabled     Boolean       @default(true)
+  notifyInAppEnabled     Boolean       @default(true)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  sessions               Session[]
+  profile                CandidateProfile?
+  documents              Document[]
+  evidences              Evidence[]
+  savedSearches          SavedSearch[]
+  savedJobs              SavedJob[]
+  matchResults           MatchResult[]
+  resumeVersions         ResumeVersion[]
+  applications           Application[]
+  notifications          Notification[]
+  aiUsageLogs            AIUsageLog[]
+  auditLogs              AuditLog[]
+  tailoringSessions      TailoringSession[]
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String
+  tokenHash    String   @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model CandidateProfile {
+  id                         String           @id @default(uuid())
+  userId                     String           @unique
+  headline                   String?
+  summary                    String?
+  currentCountry             String           @default("IN")
+  currentCity                String?
+  targetCountries            String[]         @default(["IN"])
+  targetLocations            String[]         @default([])
+  targetRoles                String[]         @default([])
+  primaryTargetRole          String?
+  acceptedAlternativeRoles   String[]         @default([])
+  roleFamily                 String?
+  seniorityLevel             String           @default("UNKNOWN")
+  preferredWorkModes         WorkMode[]       @default([REMOTE, HYBRID])
+  preferredEmploymentTypes   EmploymentType[] @default([FULL_TIME])
+  totalExperienceYears       Float            @default(0)
+  isFresher                  Boolean          @default(false)
+  noticePeriodDays           Int?
+  expectedSalaryMin          Int?
+  expectedSalaryMax          Int?
+  salaryCurrency             String           @default("INR")
+  excludedSkills             String[]         @default([])
+  excludedCompanies          String[]         @default([])
+  workAuthorizationCountries String[]         @default(["IN"])
+  portfolioUrl               String?
+  githubUrl                  String?
+  linkedinUrl                String?
+  activeVersionNumber        Int              @default(1)
+  createdAt                  DateTime         @default(now())
+  updatedAt                  DateTime         @updatedAt
+
+  user                       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions                   ProfileVersion[]
+  skills                     ProfileSkill[]
+  experiences                Experience[]
+  education                  Education[]
+  projects                   Project[]
+  certifications             Certification[]
+}
+
+model ProfileVersion {
+  id        String           @id @default(uuid())
+  profileId String
+  version   Int
+  snapshot  Json
+  createdAt DateTime         @default(now())
+
+  profile   CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, version])
+}
+
+model ProfileSkill {
+  id             String           @id @default(uuid())
+  profileId      String
+  name           String
+  normalizedName String
+  category       String?
+  yearsOfUse     Float?
+  verified       Boolean          @default(false)
+  provenance     Provenance       @default(USER_ENTERED)
+  evidenceIds    String[]         @default([])
+  createdAt      DateTime         @default(now())
+
+  profile        CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Experience {
+  id           String             @id @default(uuid())
+  profileId    String
+  employer     String
+  title        String
+  location     String?
+  startDate    String
+  endDate      String?
+  isCurrent    Boolean            @default(false)
+  isInternship Boolean            @default(false)
+  verified     Boolean            @default(false)
+  provenance   Provenance         @default(USER_ENTERED)
+  createdAt    DateTime           @default(now())
+
+  profile      CandidateProfile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  bullets      ExperienceBullet[]
+
+  @@index([profileId])
+}
+
+model ExperienceBullet {
+  id           String     @id @default(uuid())
+  experienceId String
+  text         String
+  evidenceId   String?
+  sortOrder    Int        @default(0)
+
+  experience   Experience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+}
+
+model Education {
+  id            String           @id @default(uuid())
+  profileId     String
+  institution   String
+  qualification String
+  fieldOfStudy  String?
+  dates         String?
+  grade         String?
+  verified      Boolean          @default(false)
+  provenance    Provenance       @default(USER_ENTERED)
+
+  profile       CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Project {
+  id           String           @id @default(uuid())
+  profileId    String
+  name         String
+  description  String
+  technologies String[]         @default([])
+  url          String?
+  evidenceIds  String[]         @default([])
+  verified     Boolean          @default(false)
+  provenance   Provenance       @default(USER_ENTERED)
+
+  profile      CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Certification {
+  id            String           @id @default(uuid())
+  profileId     String
+  name          String
+  issuer        String?
+  issueDate     String?
+  credentialUrl String?
+  verified      Boolean          @default(false)
+  provenance    Provenance       @default(USER_ENTERED)
+
+  profile       CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Document {
+  id               String               @id @default(uuid())
+  userId           String
+  storageKey       String               @unique
+  idempotencyKey   String?              @unique
+  filename         String
+  mimeType         String
+  sizeBytes        Int
+  checksumSha256   String
+  isOriginalResume Boolean              @default(true)
+  isPrimary        Boolean              @default(false)
+  status           DocumentStatus       @default(UPLOADED)
+  errorMessage     String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  extractions      DocumentExtraction[]
+  evidences        Evidence[]
+  resumeVersions   ResumeVersion[]
+
+  @@index([userId])
+  @@index([checksumSha256])
+}
+
+model DocumentExtraction {
+  id            String   @id @default(uuid())
+  documentId    String
+  rawText       String
+  extractedData Json
+  confidence    Float
+  aiProvider    String?
+  aiModel       String?
+  status        String   @default("PENDING_REVIEW")
+  confirmedAt   DateTime?
+  createdAt     DateTime @default(now())
+
+  document      Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+}
+
+model Evidence {
+  id             String     @id @default(uuid())
+  userId         String
+  documentId     String?
+  sourceLocation String
+  snippet        String
+  evidenceType   Provenance @default(RESUME_EXTRACTED)
+  createdAt      DateTime   @default(now())
+
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document       Document?  @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+model JobSourceBoard {
+  id                 String    @id @default(uuid())
+  source             String
+  boardKey           String
+  companyName        String
+  officialDomain     String?
+  countryCode        String    @default("IN")
+  supportedLocations String[]  @default([])
+  careersUrl         String
+  integrationType    String    @default("PUBLIC_ATS_API")
+  accessMethod       String    @default("OFFICIAL_API")
+  approvalStatus     String    @default("APPROVED")
+  discoveryMethod    String    @default("ADMIN_ADDED")
+  healthStatus       String    @default("UNKNOWN")
+  enabled            Boolean   @default(true)
+  lastFetchedAt      DateTime?
+  lastSuccessAt      DateTime?
+  nextSyncAt         DateTime?
+  lastErrorCode      String?
+  termsReviewedAt    DateTime?
+  termsReviewStatus  String    @default("APPROVED")
+  rateLimitPolicy    String    @default("60_req_per_hour")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([source, boardKey])
+}
+
+model Job {
+  id                      String          @id @default(uuid())
+  title                   String
+  normalizedTitle         String
+  company                 String
+  description             String
+  responsibilities        String[]        @default([])
+  educationRequirements   String[]        @default([])
+  experienceMinYears      Float?
+  experienceMaxYears      Float?
+  employmentType          EmploymentType  @default(FULL_TIME)
+  workMode                WorkMode        @default(HYBRID)
+  locationText            String
+  city                    String?
+  region                  String?
+  countryCode             String?
+  remoteEligibleCountries String[]        @default([])
+  salaryMin               Int?
+  salaryMax               Int?
+  salaryCurrency          String?
+  postedAt                DateTime?
+  sourceUpdatedAt         DateTime?
+  discoveredAt            DateTime        @default(now())
+  lastSeenAt              DateTime?
+  deadlineAt              DateTime?
+  lastVerifiedAt          DateTime        @default(now())
+  isAvailable             Boolean         @default(true)
+  contentFingerprint      String          @unique
+  directApplyPermitted    Boolean         @default(false)
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+
+  sources                 JobSource[]
+  skills                  JobSkill[]
+  savedBy                 SavedJob[]
+  matchResults            MatchResult[]
+  resumeVersions          ResumeVersion[]
+  applications            Application[]
+
+  @@index([isAvailable, countryCode, postedAt])
+  @@index([countryCode, workMode])
+  @@index([postedAt])
+  @@index([company])
+}
+
+model JobSource {
+  id             String   @id @default(uuid())
+  jobId          String
+  sourceName     String
+  sourceJobId    String
+  sourceUrl      String
+  lastVerifiedAt DateTime @default(now())
+
+  job            Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceName, sourceJobId])
+  @@index([jobId])
+}
+
+model JobSkill {
+  id              String @id @default(uuid())
+  jobId           String
+  skillName       String
+  normalizedName  String
+  requirementType String @default("REQUIRED")
+
+  job             Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@index([normalizedName])
+}
+
+model SavedSearch {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  filters   Json
+  frequency String   @default("DAILY")
+  enabled   Boolean  @default(true)
+  lastRunAt DateTime?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SavedJob {
+  id        String   @id @default(uuid())
+  userId    String
+  jobId     String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+}
+
+model MatchResult {
+  id               String   @id @default(uuid())
+  userId           String
+  jobId            String
+  profileVersionId    String
+  score               Int
+  eligibilityDecision String   @default("ELIGIBLE")
+  matchingVersion     String   @default("2.0.0")
+  breakdown           Json
+  userFeedback     String?
+  createdAt        DateTime @default(now())
+
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job              Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId, profileVersionId])
+  @@index([userId, score])
+}
+
+model ResumeVersion {
+  id                   String            @id @default(uuid())
+  userId               String
+  jobId                String?
+  tailoringSessionId   String?
+  profileVersionId     String
+  sourceDocumentId     String?
+  sourceDocChecksum    String?
+  parentVersionId      String?
+  changeSummary        String?
+  versionNumber        Int               @default(1)
+  aiProvider           String?
+  aiModel              String?
+  promptVersion        String?
+  structuredContent    Json
+  changeReport         Json
+  layoutMode           String            @default("TEMPLATE_FALLBACK")
+  layoutReport         Json?
+  generatedDocxKey     String?
+  generatedDocxSha256  String?
+  generatedPdfKey      String?
+  generatedPdfSha256   String?
+  isApproved           Boolean           @default(false)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job                  Job?              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  tailoringSession     TailoringSession? @relation(fields: [tailoringSessionId], references: [id], onDelete: SetNull)
+  sourceDocument       Document?         @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+  changes              ResumeChange[]
+  applications         Application[]
+
+  @@index([userId, jobId])
+  @@index([userId, tailoringSessionId])
+}
+
+model TailoringSession {
+  id               String          @id @default(uuid())
+  userId           String
+  sourceDocumentId String?
+  jobTitle         String?
+  companyName      String?
+  location         String?
+  jdText           String
+  jdAnalysis       Json
+  comparisonReport Json
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions         ResumeVersion[]
+
+  @@index([userId, createdAt])
+}
+
+model ResumeChange {
+  id              String        @id @default(uuid())
+  resumeVersionId String
+  changeType      String
+  section         String
+  beforeText      String?
+  afterText       String?
+  accepted        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+
+  resumeVersion   ResumeVersion @relation(fields: [resumeVersionId], references: [id], onDelete: Cascade)
+}
+
+model Application {
+  id                    String                @id @default(uuid())
+  userId                String
+  jobId                 String
+  resumeVersionId       String
+  coverLetter           String?
+  status                ApplicationStatus     @default(REVIEWING)
+  submissionMode        String                @default("MANUAL_ASSISTED")
+  externalConfirmRef    String?
+  notes                 String?
+  reminderAt            DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job                   Job                   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resumeVersion         ResumeVersion         @relation(fields: [resumeVersionId], references: [id], onDelete: Restrict)
+  answers               ApplicationAnswer[]
+  approvals             ApplicationApproval[]
+  events                ApplicationEvent[]
+
+  @@index([userId, status])
+}
+
+model ApplicationAnswer {
+  id            String      @id @default(uuid())
+  applicationId String
+  question      String
+  answer        String
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model ApplicationApproval {
+  id              String      @id @default(uuid())
+  applicationId   String
+  userId          String
+  jobId           String
+  sourceUrl       String
+  resumeVersionId String
+  answersSnapshot Json
+  payloadHash     String
+  isValid         Boolean     @default(true)
+  invalidatedAt   DateTime?
+  approvedAt      DateTime    @default(now())
+  idempotencyKey  String?     @unique
+
+  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+model ApplicationEvent {
+  id            String      @id @default(uuid())
+  applicationId String
+  eventType     String
+  details       Json?
+  createdAt     DateTime    @default(now())
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id             String    @id @default(uuid())
+  userId         String
+  type           String
+  channel        String    @default("IN_APP")
+  deliveryStatus String    @default("DELIVERED")
+  dedupKey       String?   @unique
+  title          String
+  body           String
+  payload        Json?
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AIUsageLog {
+  id               String   @id @default(uuid())
+  userId           String?
+  provider         String
+  model            String
+  task             String
+  promptVersion    String
+  inputCharacters  Int      @default(0)
+  outputTokens     Int      @default(0)
+  estimatedCostUsd Float    @default(0)
+  latencyMs        Int      @default(0)
+  status           String
+  errorCode        String?
+  createdAt        DateTime @default(now())
+
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String?
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
