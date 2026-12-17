@@ -1,5 +1,5 @@
 import { Throttle } from "@nestjs/throttler";
-import { Body, Controller, ForbiddenException, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { AuthGuard, AuthenticatedUser, CurrentUser } from "../auth/auth.guard";
 import { JobsService } from "./jobs.service";
@@ -159,5 +159,26 @@ export class JobsController {
   @Get("saved-jobs")
   listSaved(@CurrentUser() user: AuthenticatedUser) {
     return this.jobs.listSavedJobs(user.id);
+  }
+
+  @Get("saved-searches")
+  listSavedSearches(@CurrentUser() user: AuthenticatedUser) {
+    return this.jobs.listSavedSearches(user.id);
+  }
+
+  @Post("saved-searches")
+  createSavedSearch(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: { name: string; filters: Record<string, unknown>; frequency?: string }
+  ) {
+    return this.jobs.createSavedSearch(user.id, body);
+  }
+
+  @Delete("saved-searches/:searchId")
+  deleteSavedSearch(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("searchId") searchId: string
+  ) {
+    return this.jobs.deleteSavedSearch(user.id, searchId);
   }
 }

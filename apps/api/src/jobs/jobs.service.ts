@@ -747,4 +747,38 @@ export class JobsService {
       orderBy: { createdAt: "desc" },
     });
   }
+
+  async listSavedSearches(userId: string) {
+    return prisma.savedSearch.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async createSavedSearch(
+    userId: string,
+    input: { name: string; filters: Record<string, unknown>; frequency?: string }
+  ) {
+    const cleanName = (input.name || "").trim();
+    if (!cleanName) {
+      throw new BadRequestException("Saved search name is required.");
+    }
+    return prisma.savedSearch.create({
+      data: {
+        userId,
+        name: cleanName.slice(0, 120),
+        filters: (input.filters ?? {}) as object,
+        frequency: input.frequency || "DAILY",
+      },
+    });
+  }
+
+  async deleteSavedSearch(userId: string, searchId: string) {
+    const existing = await prisma.savedSearch.findFirst({
+      where: { id: searchId, userId },
+    });
+    if (!existing) throw new NotFoundException("Saved search not found.");
+    await prisma.savedSearch.delete({ where: { id: existing.id } });
+    return { deleted: true };
+  }
 }

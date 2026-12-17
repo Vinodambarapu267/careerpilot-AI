@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import {
   analyzeJobDescription,
@@ -867,6 +867,17 @@ export class ResumesService {
 
   async deleteVersion(userId: string, resumeVersionId: string) {
     const version = await this.getOwnedVersion(userId, resumeVersionId);
+    const [linkedApps, childVersions] = await Promise.all([
+      prisma.application.count({ where: { resumeVersionId: version.id } }),
+      prisma.resumeVersion.count({ where: { parentVersionId: version.id } }),
+    ]);
+
+    if (version.isApproved || linkedApps > 0 || childVersions > 0) {
+      throw new ConflictException(
+        "Approved, application-linked, or parent-lineage resume versions are immutable and cannot be deleted."
+      );
+    }
+
     if (version.generatedDocxKey) {
       await this.storage.deleteObject(version.generatedDocxKey);
     }
