@@ -23,7 +23,13 @@ export const RequirementClassEnum = z.enum([
 ]);
 export type RequirementClass = z.infer<typeof RequirementClassEnum>;
 
-export const EvidenceStrengthEnum = z.enum(["STRONG", "MODERATE", "WEAK", "MISSING"]);
+export const EvidenceStrengthEnum = z.enum([
+  "STRONG",
+  "MODERATE",
+  "SUGGESTED",
+  "MISSING",
+  "CONFLICTING",
+]);
 export type EvidenceStrength = z.infer<typeof EvidenceStrengthEnum>;
 
 export const JDRequirementSchema = z.object({
@@ -404,7 +410,17 @@ export function mapCandidateEvidence(
       "MISSING";
     let evidenceSource = "None";
 
-    if (inWork.length > 0) {
+    const inExcluded = profile.excludedSkills.some((s) => normalizeSkillName(s) === norm);
+
+    if (inExcluded && (inWork.length > 0 || inVerifiedSkills.length > 0 || inProjects.length > 0 || inUnverifiedSkills.length > 0)) {
+      strength = "CONFLICTING";
+      verificationStatus = "NEEDS_CONFIRMATION";
+      evidenceSource = "Conflicting Profile Exclusion vs. Resume Evidence";
+      evidenceIds.push(`conflict:${norm}`);
+      evidenceSnippets.push(
+        `${req.term} appears in candidate data but is marked in excludedSkills; resolve conflict before insertion.`
+      );
+    } else if (inWork.length > 0) {
       strength = "STRONG";
       verificationStatus = "VERIFIED";
       evidenceSource = "Experience";
@@ -433,23 +449,29 @@ export function mapCandidateEvidence(
         evidenceSnippets.push(`Project (confirm for professional skills): ${p.name}`);
       }
     } else if (inUnverifiedSkills.length > 0 || exactRegex.test(fullCorpus)) {
-      strength = "WEAK";
+      strength = "SUGGESTED";
       verificationStatus = "NEEDS_CONFIRMATION";
       evidenceSource = "Unconfirmed Extraction / Context";
       evidenceIds.push(`unconfirmed:${norm}`);
-      evidenceSnippets.push(`Unconfirmed mention of ${req.term}; requires candidate confirmation.`);
+      evidenceSnippets.push(`Unconfirmed mention of ${req.term}; requires explicit candidate confirmation.`);
     }
 
     const lexical =
-      strength === "MISSING"
+      strength === "MISSING" || strength === "CONFLICTING"
         ? 0
         : Math.round(computeBM25Score(tokenizeAndLemmatize(req.sourceText), fullCorpus) * 100);
     const semantic =
-      strength === "MISSING"
+      strength === "MISSING" || strength === "CONFLICTING"
         ? 0
         : Math.round(cosineSimilarity(req.sourceText, fullCorpus) * 100);
     const evidenceScore =
-      strength === "STRONG" ? 100 : strength === "MODERATE" ? 70 : strength === "WEAK" ? 35 : 0;
+      strength === "STRONG"
+        ? 100
+        : strength === "MODERATE"
+          ? 70
+          : strength === "SUGGESTED"
+            ? 35
+            : 0;
     const context = inWork.length > 0 ? 100 : inProjects.length > 0 ? 85 : inVerifiedSkills.length > 0 ? 50 : 0;
     const recency = inWork.some((w) => w.isCurrent) ? 100 : inWork.length > 0 ? 80 : inProjects.length > 0 ? 75 : 40;
 

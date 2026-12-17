@@ -131,7 +131,8 @@ describe("JD NLP analysis and candidate evidence mapping", () => {
     expect(byTerm.get("git")?.term).toBe("Git");
     expect(byTerm.get("docker")?.term).toBe("Docker");
 
-    // Unconfirmed Redis requires confirmation, not VERIFIED
+    // Unconfirmed Redis requires confirmation as SUGGESTED, not VERIFIED
+    expect(byTerm.get("redis")?.strength).toBe("SUGGESTED");
     expect(byTerm.get("redis")?.verificationStatus).toBe("NEEDS_CONFIRMATION");
 
     // Unsupported skills remain MISSING with proper capitalization
@@ -142,5 +143,29 @@ describe("JD NLP analysis and candidate evidence mapping", () => {
     expect(byTerm.get("node.js")?.term).toBe("Node.js");
     expect(byTerm.get("postgresql")?.verificationStatus).toBe("MISSING");
     expect(byTerm.get("postgresql")?.term).toBe("PostgreSQL");
+  });
+
+  it("marks skills in excludedSkills that also appear in candidate profile as CONFLICTING", () => {
+    const conflictingCandidate = {
+      ...candidate,
+      excludedSkills: ["Docker"],
+      skills: [
+        ...candidate.skills,
+        { name: "Docker", verified: true, provenance: "USER_ENTERED" as const, evidenceIds: ["s-doc"] },
+      ],
+    };
+
+    const jd = analyzeJobDescription({
+      title: "Backend Engineer",
+      company: "CloudCo",
+      description: "Required: Java, Docker",
+      requiredSkills: ["Java", "Docker"],
+    });
+
+    const mapped = mapCandidateEvidence(conflictingCandidate, jd);
+    const byTerm = new Map(mapped.map((m) => [m.normalizedTerm, m]));
+    expect(byTerm.get("java")?.strength).toBe("STRONG");
+    expect(byTerm.get("docker")?.strength).toBe("CONFLICTING");
+    expect(byTerm.get("docker")?.verificationStatus).toBe("NEEDS_CONFIRMATION");
   });
 });
