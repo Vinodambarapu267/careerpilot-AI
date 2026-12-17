@@ -50,6 +50,53 @@ export class AccountController {
 
   @ApiBearerAuth()
   @UseGuards(AuthGuard)
+  @Get("notifications/preferences")
+  async getNotificationPreferences(@CurrentUser() user: AuthenticatedUser) {
+    const record = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { notifyEmailEnabled: true, notifyInAppEnabled: true },
+    });
+    return {
+      notifyEmailEnabled: record?.notifyEmailEnabled ?? true,
+      notifyInAppEnabled: record?.notifyInAppEnabled ?? true,
+      essentialSecurityEmailsAlwaysEnabled: true,
+    };
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard)
+  @Patch("notifications/preferences")
+  async updateNotificationPreferences(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: { notifyEmailEnabled?: boolean; notifyInAppEnabled?: boolean }
+  ) {
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        ...(body.notifyEmailEnabled !== undefined
+          ? { notifyEmailEnabled: body.notifyEmailEnabled }
+          : {}),
+        ...(body.notifyInAppEnabled !== undefined
+          ? { notifyInAppEnabled: body.notifyInAppEnabled }
+          : {}),
+      },
+      select: { notifyEmailEnabled: true, notifyInAppEnabled: true },
+    });
+    await this.audit.record({
+      userId: user.id,
+      action: "NOTIFICATION_PREFERENCES_UPDATED",
+      resourceType: "User",
+      resourceId: user.id,
+      metadata: updated,
+    });
+    return {
+      ...updated,
+      essentialSecurityEmailsAlwaysEnabled: true,
+    };
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard)
   @Get("usage")
   async getUsage(@CurrentUser() user: AuthenticatedUser) {
     const startOfDay = new Date();
