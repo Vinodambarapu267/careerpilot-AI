@@ -1,3 +1,135 @@
+export type SourceClassification =
+  | "OFFICIAL_API"
+  | "PUBLIC_ATS_FEED"
+  | "EXTERNAL_SEARCH_ONLY"
+  | "ADMIN_REGISTERED"
+  | "SAMPLE_DEV_ONLY";
+
+export interface SourceCapabilityEntry {
+  sourceId: string;
+  displayName: string;
+  classification: SourceClassification;
+  countryCoverage: string[];
+  permissionBasis: string;
+  rateLimitPolicy: string;
+  syncSchedule: string;
+  productionRecommendationsEligible: boolean;
+  limitations: string;
+}
+
+export const SOURCE_CAPABILITY_REGISTRY: SourceCapabilityEntry[] = [
+  {
+    sourceId: "indianapi",
+    displayName: "IndianAPI Jobs API",
+    classification: "OFFICIAL_API",
+    countryCoverage: ["IN"],
+    permissionBasis: "Authenticated API key (INDIANAPI_API_KEY)",
+    rateLimitPolicy: "Provider plan quota; 6-hour scheduled sync with exponential backoff",
+    syncSchedule: "Every 6 hours (Asia/Kolkata)",
+    productionRecommendationsEligible: true,
+    limitations: "Requires valid INDIANAPI_API_KEY; bounded by provider result limits.",
+  },
+  {
+    sourceId: "greenhouse",
+    displayName: "Greenhouse Public Boards",
+    classification: "PUBLIC_ATS_FEED",
+    countryCoverage: ["IN", "GLOBAL"],
+    permissionBasis: "Official public Greenhouse Job Board API",
+    rateLimitPolicy: "Respectful per-board polling; 6-hour scheduled sync",
+    syncSchedule: "Every 6 hours (Asia/Kolkata)",
+    productionRecommendationsEligible: true,
+    limitations: "Only boards explicitly registered and approved by an administrator are synced.",
+  },
+  {
+    sourceId: "lever",
+    displayName: "Lever Public Postings",
+    classification: "PUBLIC_ATS_FEED",
+    countryCoverage: ["IN", "GLOBAL"],
+    permissionBasis: "Official public Lever Postings API",
+    rateLimitPolicy: "Respectful per-board polling; 6-hour scheduled sync",
+    syncSchedule: "Every 6 hours (Asia/Kolkata)",
+    productionRecommendationsEligible: true,
+    limitations: "Only boards explicitly registered and approved by an administrator are synced.",
+  },
+  {
+    sourceId: "ashby",
+    displayName: "Ashby Public Job Boards",
+    classification: "PUBLIC_ATS_FEED",
+    countryCoverage: ["IN", "GLOBAL"],
+    permissionBasis: "Official public Ashby Job Posting API",
+    rateLimitPolicy: "Respectful per-board polling; 6-hour scheduled sync",
+    syncSchedule: "Every 6 hours (Asia/Kolkata)",
+    productionRecommendationsEligible: true,
+    limitations: "Only boards explicitly registered and approved by an administrator are synced.",
+  },
+  {
+    sourceId: "naukri",
+    displayName: "Naukri.com",
+    classification: "EXTERNAL_SEARCH_ONLY",
+    countryCoverage: ["IN"],
+    permissionBasis: "Outbound search URL only (no public listing API; anti-bot respected)",
+    rateLimitPolicy: "N/A (user-initiated browser redirect)",
+    syncSchedule: "Not indexed",
+    productionRecommendationsEligible: false,
+    limitations: "Not indexed internally; shown strictly as an external search link.",
+  },
+  {
+    sourceId: "linkedin",
+    displayName: "LinkedIn Jobs",
+    classification: "EXTERNAL_SEARCH_ONLY",
+    countryCoverage: ["IN", "GLOBAL"],
+    permissionBasis: "Outbound search URL only (login/anti-bot respected)",
+    rateLimitPolicy: "N/A (user-initiated browser redirect)",
+    syncSchedule: "Not indexed",
+    productionRecommendationsEligible: false,
+    limitations: "Not indexed internally; shown strictly as an external search link.",
+  },
+  {
+    sourceId: "indeed",
+    displayName: "Indeed India",
+    classification: "EXTERNAL_SEARCH_ONLY",
+    countryCoverage: ["IN"],
+    permissionBasis: "Outbound search URL only (anti-bot respected)",
+    rateLimitPolicy: "N/A (user-initiated browser redirect)",
+    syncSchedule: "Not indexed",
+    productionRecommendationsEligible: false,
+    limitations: "Not indexed internally; shown strictly as an external search link.",
+  },
+  {
+    sourceId: "glassdoor",
+    displayName: "Glassdoor India",
+    classification: "EXTERNAL_SEARCH_ONLY",
+    countryCoverage: ["IN"],
+    permissionBasis: "Outbound search URL only (anti-bot respected)",
+    rateLimitPolicy: "N/A (user-initiated browser redirect)",
+    syncSchedule: "Not indexed",
+    productionRecommendationsEligible: false,
+    limitations: "Not indexed internally; shown strictly as an external search link.",
+  },
+  {
+    sourceId: "foundit",
+    displayName: "Foundit (Monster India)",
+    classification: "EXTERNAL_SEARCH_ONLY",
+    countryCoverage: ["IN"],
+    permissionBasis: "Outbound search URL only",
+    rateLimitPolicy: "N/A (user-initiated browser redirect)",
+    syncSchedule: "Not indexed",
+    productionRecommendationsEligible: false,
+    limitations: "Not indexed internally; shown strictly as an external search link.",
+  },
+  {
+    sourceId: "sample",
+    displayName: "Offline Sample Feed",
+    classification: "SAMPLE_DEV_ONLY",
+    countryCoverage: ["IN"],
+    permissionBasis: "Local development/test fixture",
+    rateLimitPolicy: "Local only",
+    syncSchedule: "Manual/dev only",
+    productionRecommendationsEligible: false,
+    limitations: "Excluded from production recommendations.",
+  },
+];
+
 export interface ExternalPortalSearchInput {
   query?: string;
   location?: string;
