@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bookmark, ExternalLink, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
@@ -29,7 +29,9 @@ export default function JobsPage() {
     "newest" | "highest_match" | "relevance" | "lowest_experience" | "experience_fit"
   >("newest");
   const [showAdvanced, setShowAdvanced] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const didMountRef = useRef(false);
 
   function parseExpPreset(preset: string): { experienceMin?: number; experienceMax?: number } {
     if (preset === "fresher") return { experienceMin: 0, experienceMax: 1 };
@@ -41,6 +43,7 @@ export default function JobsPage() {
 
   async function loadJobs(overrideRecommendedOnly?: boolean) {
     setErrorMsg(null);
+    setLoading(true);
     const activeRecommended = overrideRecommendedOnly ?? (recommendedOnly && !broadenSearch);
     try {
       const exp = parseExpPreset(expPreset);
@@ -80,12 +83,25 @@ export default function JobsPage() {
       setExternalSearches(res.externalSearches ?? []);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load jobs");
+    } finally {
+      setLoading(false);
     }
   }
 
   useEffect(() => {
     loadJobs();
   }, []);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      loadJobs();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   function resetFilters() {
     setQuery("");
@@ -476,7 +492,21 @@ export default function JobsPage() {
               </div>
             );
           })}
-          {jobs.length === 0 && (
+          {loading && jobs.length === 0 && (
+            <div className="space-y-3">
+              {[1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="bg-white rounded-xl border border-slate-200 p-5 animate-pulse space-y-2.5"
+                >
+                  <div className="h-5 w-1/3 bg-slate-200 rounded" />
+                  <div className="h-4 w-1/2 bg-slate-100 rounded" />
+                  <div className="h-4 w-2/3 bg-slate-100 rounded" />
+                </div>
+              ))}
+            </div>
+          )}
+          {!loading && jobs.length === 0 && (
             <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
               No jobs matched your filters. Try resetting filters or broadening your search.
             </div>

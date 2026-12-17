@@ -1,4 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { evaluateJobMatch, JobSearchFilterSchema, normalizeSkillName } from "@repo/contracts";
 import { Prisma, prisma } from "@repo/database";
 import {
@@ -14,6 +15,7 @@ import {
   RawJob,
   SampleBoardConnector,
 } from "@repo/job-sources";
+import { RedisCacheService } from "../common/cache.service";
 import { ProfilesService } from "../profiles/profiles.service";
 
 @Injectable()
@@ -21,7 +23,10 @@ export class JobsService {
   private readonly connectors: Record<string, JobSourceConnector>;
   private readonly indianApiConnector: IndianApiJobsConnector;
 
-  constructor(@Optional() @Inject(ProfilesService) private readonly profiles?: ProfilesService) {
+  constructor(
+    @Optional() @Inject(ProfilesService) private readonly profiles?: ProfilesService,
+    @Optional() @Inject(RedisCacheService) private readonly cache?: RedisCacheService
+  ) {
     this.indianApiConnector = new IndianApiJobsConnector();
     this.connectors = {
       indianapi: this.indianApiConnector,
@@ -423,11 +428,27 @@ export class JobsService {
       }
     }
 
+    if (upserted > 0) {
+      await this.cache?.bumpNamespaceVersion("jobs");
+    }
     return upserted;
   }
 
   async searchJobs(userId: string, rawFilters: unknown) {
     const filters = JobSearchFilterSchema.parse(rawFilters ?? {});
+    if (this.cache) {
+      const [jobsVer, profVer] = await Promise.all([
+        this.cache.getNamespaceVersion("jobs"),
+        this.cache.getNamespaceVersion(`profile:${userId}`),
+      ]);
+      const filterHash = createHash("sha256").update(JSON.stringify(filters)).digest("hex").slice(0, 20);
+      const cacheKey = `jobs:search:jv${jobsVer}:pv${profVer}:${userId}:${filterHash}`;
+      return this.cache.getOrSet(cacheKey, 60, () => this.executeSearchJobs(userId, filters));
+    }
+    return this.executeSearchJobs(userId, filters);
+  }
+
+  private async executeSearchJobs(userId: string, filters: ReturnType<typeof JobSearchFilterSchema.parse>) {
     const andConditions: Prisma.JobWhereInput[] = [{ isAvailable: true }];
 
     if (filters.query) {
@@ -726,9 +747,11 @@ export class JobsService {
     });
     if (existing) {
       await prisma.savedJob.delete({ where: { id: existing.id } });
+      await this.cache?.bumpNamespaceVersion(`profile:${userId}`);
       return { saved: false };
     }
     await prisma.savedJob.create({ data: { userId, jobId } });
+    await this.cache?.bumpNamespaceVersion(`profile:${userId}`);
     return { saved: true };
   }
 

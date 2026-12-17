@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import {
   calculateVerifiedExperience,
   CandidateProfileInputSchema,
@@ -13,6 +13,7 @@ import {
 } from "@repo/contracts";
 import { prisma } from "@repo/database";
 import { AuditService } from "../common/audit.service";
+import { RedisCacheService } from "../common/cache.service";
 
 @Injectable()
 export class ProfilesService {
@@ -21,29 +22,21 @@ export class ProfilesService {
     { snapshot: VerifiedProfileSnapshot; activeProfileVersionId: string; expiresAt: number }
   >();
 
-  constructor(@Inject(AuditService) private readonly audit: AuditService) {}
+  constructor(
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Optional() @Inject(RedisCacheService) private readonly cache?: RedisCacheService
+  ) {}
 
   invalidateSnapshotCache(userId: string) {
     this.snapshotCache.delete(userId);
+    this.cache?.del(`profile:full:${userId}`).catch(() => undefined);
+    this.cache?.bumpNamespaceVersion(`profile:${userId}`).catch(() => undefined);
   }
 
   async getOrCreateProfile(userId: string) {
-    let profile = await prisma.candidateProfile.findUnique({
-      where: { userId },
-      include: {
-        user: { select: { fullName: true, email: true } },
-        skills: true,
-        experiences: { include: { bullets: { orderBy: { sortOrder: "asc" } } } },
-        education: true,
-        projects: true,
-        certifications: true,
-        versions: { orderBy: { version: "desc" }, take: 5 },
-      },
-    });
-
-    if (!profile) {
-      profile = await prisma.candidateProfile.create({
-        data: { userId },
+    const loader = async () => {
+      let profile = await prisma.candidateProfile.findUnique({
+        where: { userId },
         include: {
           user: { select: { fullName: true, email: true } },
           skills: true,
@@ -54,9 +47,26 @@ export class ProfilesService {
           versions: { orderBy: { version: "desc" }, take: 5 },
         },
       });
-    }
 
-    return profile;
+      if (!profile) {
+        profile = await prisma.candidateProfile.create({
+          data: { userId },
+          include: {
+            user: { select: { fullName: true, email: true } },
+            skills: true,
+            experiences: { include: { bullets: { orderBy: { sortOrder: "asc" } } } },
+            education: true,
+            projects: true,
+            certifications: true,
+            versions: { orderBy: { version: "desc" }, take: 5 },
+          },
+        });
+      }
+
+      return profile;
+    };
+
+    return this.cache ? this.cache.getOrSet(`profile:full:${userId}`, 60, loader) : loader();
   }
 
   async toVerifiedSnapshot(userId: string): Promise<{

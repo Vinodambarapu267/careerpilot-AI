@@ -10,6 +10,7 @@ import { ApplicationsService } from "./applications/applications.service";
 import { AuthController } from "./auth/auth.controller";
 import { AuthService } from "./auth/auth.service";
 import { AuditService } from "./common/audit.service";
+import { RedisCacheService } from "./common/cache.service";
 import { QueueService } from "./common/queue.service";
 import { PrivateStorageService } from "./common/storage.service";
 import { DocumentsController } from "./documents/documents.controller";
@@ -29,7 +30,7 @@ import { ResumesService } from "./resumes/resumes.service";
       isGlobal: true,
       envFilePath: [resolve(process.cwd(), "../../.env"), resolve(process.cwd(), ".env")],
     }),
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 2000 }]),
   ],
   controllers: [
     AuthController,
@@ -44,6 +45,7 @@ import { ResumesService } from "./resumes/resumes.service";
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     AuditService,
+    RedisCacheService,
     PrivateStorageService,
     QueueService,
     AIGatewayService,

@@ -101,8 +101,9 @@ export class AuthGuard implements CanActivate {
       sessionId: session.id,
     };
 
-    if (sessionCache.size > 500) {
-      sessionCache.clear();
+    if (sessionCache.size >= 5000) {
+      const oldestKey = sessionCache.keys().next().value;
+      if (oldestKey) sessionCache.delete(oldestKey);
     }
     sessionCache.set(tokenHash, {
       user: authUser,

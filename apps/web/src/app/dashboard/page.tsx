@@ -10,6 +10,7 @@ export default function DashboardPage() {
   const [apps, setApps] = useState<any[]>([]);
   const [usage, setUsage] = useState<any>(null);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
@@ -17,12 +18,14 @@ export default function DashboardPage() {
       apiFetch("/applications").catch(() => []),
       apiFetch("/usage").catch(() => null),
       apiFetch("/notifications").catch(() => []),
-    ]).then(([m, a, u, n]) => {
-      setMatches(m);
-      setApps(a);
-      setUsage(u);
-      setNotifications(n);
-    });
+    ])
+      .then(([m, a, u, n]) => {
+        setMatches(m);
+        setApps(a);
+        setUsage(u);
+        setNotifications(n);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const awaitingApproval = apps.filter((a) => a.status === "AWAITING_APPROVAL");
@@ -50,7 +53,7 @@ export default function DashboardPage() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white p-5 rounded-xl border border-slate-200">
             <p className="text-xs font-medium text-slate-500 uppercase">Matched Jobs</p>
-            <p className="text-3xl font-bold mt-1">{matches.length}</p>
+            <p className="text-3xl font-bold mt-1">{loading ? "…" : matches.length}</p>
           </div>
           <div className="bg-white p-5 rounded-xl border border-slate-200">
             <p className="text-xs font-medium text-slate-500 uppercase">Awaiting Approval</p>

@@ -4,18 +4,23 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { prisma } from "@repo/database";
 import { AuditService } from "../common/audit.service";
+import { RedisCacheService } from "../common/cache.service";
 import { hashSessionToken } from "./auth.guard";
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
-  constructor(@Inject(AuditService) private readonly audit: AuditService) {}
+  constructor(
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Optional() @Inject(RedisCacheService) private readonly cache?: RedisCacheService
+  ) {}
 
   private hashPassword(password: string): string {
     const salt = randomBytes(16).toString("hex");
@@ -306,21 +311,22 @@ export class AuthService {
   }
 
   async getMe(userId: string) {
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        status: true,
-        emailVerifiedAt: true,
-        aiConsentGrantedAt: true,
-        aiConsentVersion: true,
-        notifyEmailEnabled: true,
-        notifyInAppEnabled: true,
-        createdAt: true,
-      },
-    });
-    return user;
+    const loader = async () =>
+      prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          status: true,
+          emailVerifiedAt: true,
+          aiConsentGrantedAt: true,
+          aiConsentVersion: true,
+          notifyEmailEnabled: true,
+          notifyInAppEnabled: true,
+          createdAt: true,
+        },
+      });
+    return this.cache ? this.cache.getOrSet(`me:${userId}`, 30, loader) : loader();
   }
 }

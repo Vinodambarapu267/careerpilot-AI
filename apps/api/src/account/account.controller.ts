@@ -1,13 +1,18 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Optional, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { prisma } from "@repo/database";
 import { AuthGuard, AuthenticatedUser, CurrentUser } from "../auth/auth.guard";
 import { AuditService } from "../common/audit.service";
+import { RedisCacheService } from "../common/cache.service";
+import { getObservabilityMetrics } from "../common/observability";
 
 @ApiTags("system-and-account")
 @Controller()
 export class AccountController {
-  constructor(@Inject(AuditService) private readonly audit: AuditService) {}
+  constructor(
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Optional() @Inject(RedisCacheService) private readonly cache?: RedisCacheService
+  ) {}
 
   @Get("health")
   async health() {
@@ -24,6 +29,14 @@ export class AccountController {
       openaiEnabled: process.env.OPENAI_ENABLED === "true",
       paidFallbackEnabled: process.env.AI_FALLBACK_ENABLED === "true",
       timestamp: new Date().toISOString(),
+    };
+  }
+
+  @Get("metrics")
+  metrics() {
+    return {
+      ...getObservabilityMetrics(),
+      cache: this.cache?.getStats() ?? { enabled: false },
     };
   }
 

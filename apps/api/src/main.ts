@@ -21,6 +21,7 @@ import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { validateEnv } from "./common/env";
 import { GlobalExceptionFilter } from "./common/global-exception.filter";
+import { observabilityMiddleware } from "./common/observability";
 
 async function bootstrap() {
   const env = validateEnv();
@@ -31,7 +32,9 @@ async function bootstrap() {
   });
 
   app.use(helmet());
-  app.use(compression());
+  app.use(compression({ threshold: 4096 }));
+  app.use(observabilityMiddleware);
+  app.enableShutdownHooks();
   app.setGlobalPrefix("api/v1");
   app.useGlobalFilters(new GlobalExceptionFilter());
 
@@ -68,7 +71,9 @@ async function bootstrap() {
     SwaggerModule.setup("api/docs", app, document);
   }
 
-  await app.listen(env.API_PORT);
+  const server = await app.listen(env.API_PORT);
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
   logger.log(`API listening on port ${env.API_PORT} (${env.NODE_ENV})`);
 }
 
