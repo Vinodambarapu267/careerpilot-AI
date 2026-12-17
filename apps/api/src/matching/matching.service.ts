@@ -151,15 +151,4 @@ export class MatchingService {
       },
     });
   }
-
-  async recordFeedback(userId: string, matchId: string, feedback: string) {
-    const existing = await prisma.matchResult.findFirst({
-      where: { id: matchId, userId },
-    });
-    if (!existing) throw new NotFoundException("Match record not found.");
-    return prisma.matchResult.update({
-      where: { id: matchId },
-      data: { userFeedback: feedback },
-    });
-  }
 }

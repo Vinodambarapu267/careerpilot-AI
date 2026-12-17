@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, UseGuards } from "@nestjs/common";
+import { Controller, Get, Inject, Param, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { AuthGuard, AuthenticatedUser, CurrentUser } from "../auth/auth.guard";
 import { MatchingService } from "./matching.service";
@@ -28,14 +28,5 @@ export class MatchingController {
   @Get("matches")
   listMatches(@CurrentUser() user: AuthenticatedUser) {
     return this.matching.listUserMatches(user.id);
-  }
-
-  @Post("matches/:matchId/feedback")
-  submitFeedback(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param("matchId") matchId: string,
-    @Body() body: { feedback: string }
-  ) {
-    return this.matching.recordFeedback(user.id, matchId, body.feedback);
   }
 }

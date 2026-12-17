@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Inject, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { randomBytes } from "node:crypto";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
@@ -17,6 +18,7 @@ import { AuthService } from "./auth.service";
 export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post("auth/register")
   async register(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const parsed = RegisterSchema.parse(body);
@@ -30,6 +32,7 @@ export class AuthController {
     return result;
   }
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post("auth/login")
   async login(
     @Body() body: unknown,
@@ -58,18 +61,21 @@ export class AuthController {
     return this.auth.logout(user.sessionId, user.id);
   }
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post("auth/verify-email")
   async verifyEmail(@Body() body: unknown) {
     const parsed = VerifyEmailSchema.parse(body);
     return this.auth.verifyEmail(parsed.token);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post("auth/forgot-password")
   async forgotPassword(@Body() body: unknown) {
     const parsed = ForgotPasswordSchema.parse(body);
     return this.auth.forgotPassword(parsed.email);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post("auth/reset-password")
   async resetPassword(@Body() body: unknown) {
     const parsed = ResetPasswordSchema.parse(body);

@@ -49,6 +49,14 @@ export class ApplicationsController {
     return this.apps.approveApplication(user.id, applicationId, body);
   }
 
+  @Post(":applicationId/redirect")
+  trackRedirect(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("applicationId") applicationId: string
+  ) {
+    return this.apps.trackRedirect(user.id, applicationId);
+  }
+
   @Post(":applicationId/submit")
   submit(
     @CurrentUser() user: AuthenticatedUser,

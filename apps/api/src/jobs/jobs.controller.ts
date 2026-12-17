@@ -11,25 +11,29 @@ import { JobsService } from "./jobs.service";
 export class JobsController {
   constructor(@Inject(JobsService) private readonly jobs: JobsService) {}
 
-  private assertAdminIfConfigured(user: AuthenticatedUser) {
+  private assertAdmin(user: AuthenticatedUser) {
     const raw = process.env.ADMIN_EMAILS?.trim();
-    if (!raw) return;
+    if (!raw) {
+      throw new ForbiddenException("Administrator privileges required (ADMIN_EMAILS not configured).");
+    }
     const allowed = raw
       .split(",")
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean);
-    if (allowed.length > 0 && !allowed.includes(user.email.toLowerCase())) {
-      throw new ForbiddenException("Administrator privileges required for source synchronization.");
+    if (allowed.length === 0 || !allowed.includes(user.email.toLowerCase())) {
+      throw new ForbiddenException("Administrator privileges required.");
     }
   }
 
   @Get("job-boards")
-  listBoards() {
+  listBoards(@CurrentUser() user: AuthenticatedUser) {
+    this.assertAdmin(user);
     return this.jobs.listBoards();
   }
 
   @Get("sources/health")
-  getSourceHealth() {
+  getSourceHealth(@CurrentUser() user: AuthenticatedUser) {
+    this.assertAdmin(user);
     return this.jobs.getSourceHealth();
   }
 
@@ -47,7 +51,7 @@ export class JobsController {
       supportedLocations?: string[];
     }
   ) {
-    this.assertAdminIfConfigured(user);
+    this.assertAdmin(user);
     return this.jobs.discoverCompanySource(body);
   }
 
@@ -65,26 +69,26 @@ export class JobsController {
       rateLimitPolicy?: string;
     }
   ) {
-    this.assertAdminIfConfigured(user);
+    this.assertAdmin(user);
     return this.jobs.updateCompanySource(boardId, body);
   }
 
   @Post("sources/:boardId/approve")
   approveCompanySource(@CurrentUser() user: AuthenticatedUser, @Param("boardId") boardId: string) {
-    this.assertAdminIfConfigured(user);
+    this.assertAdmin(user);
     return this.jobs.approveCompanySource(boardId);
   }
 
   @Post("sources/:boardId/disable")
   disableCompanySource(@CurrentUser() user: AuthenticatedUser, @Param("boardId") boardId: string) {
-    this.assertAdminIfConfigured(user);
+    this.assertAdmin(user);
     return this.jobs.disableCompanySource(boardId);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post("jobs/sync-boards")
   syncBoards(@CurrentUser() user: AuthenticatedUser, @Body() body?: { boardIds?: string[] }) {
-    this.assertAdminIfConfigured(user);
+    this.assertAdmin(user);
     return this.jobs.syncBoards(body?.boardIds);
   }
 
@@ -102,7 +106,7 @@ export class JobsController {
       jobType?: string;
     }
   ) {
-    this.assertAdminIfConfigured(user);
+    this.assertAdmin(user);
     return this.jobs.syncIndianJobs(body);
   }
 

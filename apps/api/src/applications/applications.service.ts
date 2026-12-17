@@ -247,17 +247,42 @@ export class ApplicationsService {
     return updated;
   }
 
+  async trackRedirect(userId: string, applicationId: string) {
+    const app = await this.getOwnedApplication(userId, applicationId);
+    const sourceUrl = app.job.sources[0]?.sourceUrl ?? "";
+    if (!sourceUrl || !/^https?:\/\//i.test(sourceUrl)) {
+      throw new BadRequestException("No valid official employer application URL is available for this job.");
+    }
+
+    const redirectedAt = new Date().toISOString();
+    await prisma.applicationEvent.create({
+      data: {
+        applicationId: app.id,
+        eventType: "REDIRECTED",
+        details: { sourceUrl, redirectedAt, note: "Redirected to official employer portal; not marked applied." },
+      },
+    });
+
+    await this.audit.record({
+      userId,
+      action: "APPLICATION_REDIRECTED",
+      resourceType: "Application",
+      resourceId: app.id,
+      metadata: { sourceUrl, redirectedAt },
+    });
+
+    return {
+      applicationId: app.id,
+      redirectUrl: sourceUrl,
+      redirectedAt,
+      status: app.status,
+      markedApplied: false,
+    };
+  }
+
   async submitApplication(userId: string, applicationId: string, rawBody: unknown) {
     const input = SubmitApplicationSchema.parse(rawBody);
     const app = await this.getOwnedApplication(userId, applicationId);
-
-    // Idempotency check
-    const existingByIdem = await prisma.applicationApproval.findFirst({
-      where: { applicationId: app.id, idempotencyKey: input.idempotencyKey },
-    });
-    if (existingByIdem && app.status === "SUBMITTED") {
-      return app;
-    }
 
     const latestApproval = app.approvals.find((a) => a.isValid);
     if (!latestApproval) {
@@ -286,13 +311,13 @@ export class ApplicationsService {
         data: { status: "AWAITING_APPROVAL" },
       });
       throw new ConflictException(
-        "Application payload changed after approval. Re-approval is required before submission."
+        "Application payload changed after approval. Re-approval is required before redirect."
       );
     }
 
     if (input.mode === "DIRECT_CONNECTOR" && !app.job.directApplyPermitted) {
       throw new BadRequestException(
-        "Direct automated submission is not permitted for this source. Use the official portal manual fallback."
+        "Direct automated submission is not permitted for this source. Use the official employer redirect."
       );
     }
 
@@ -301,21 +326,20 @@ export class ApplicationsService {
       data: { idempotencyKey: input.idempotencyKey },
     });
 
+    // Redirect-only guarantee: opening/preparing official portal redirect never auto-marks APPLIED/SUBMITTED.
     const updated = await prisma.application.update({
       where: { id: app.id },
       data: {
-        status: "SUBMITTED",
-        submissionMode: input.mode,
-        externalConfirmRef:
-          input.externalConfirmationRef || `MANUAL-CONFIRMED-${new Date().toISOString().slice(0, 10)}`,
+        submissionMode: "MANUAL_ASSISTED",
         events: {
           create: {
-            eventType: "SUBMITTED",
+            eventType: "REDIRECTED",
             details: {
-              mode: input.mode,
+              mode: "MANUAL_ASSISTED",
               payloadHash: currentHash,
               idempotencyKey: input.idempotencyKey,
               sourceUrl,
+              note: "Redirect tracked; candidate must explicitly confirm submission via mark-applied.",
             },
           },
         },
@@ -331,10 +355,10 @@ export class ApplicationsService {
 
     await this.audit.record({
       userId,
-      action: "APPLICATION_SUBMITTED",
+      action: "APPLICATION_REDIRECTED",
       resourceType: "Application",
       resourceId: app.id,
-      metadata: { mode: input.mode, payloadHash: currentHash },
+      metadata: { payloadHash: currentHash, idempotencyKey: input.idempotencyKey, sourceUrl },
     });
 
     return updated;
